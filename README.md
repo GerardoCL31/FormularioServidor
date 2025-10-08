@@ -8,152 +8,61 @@ C:\Users\TUUSUARIO\Desktop\ENTRENO3
 🔎 Si usas PowerShell y te da el error de ExecutionPolicy, evita PowerShell usando siempre:
 call .venv\Scripts\activate.bat (y no Activate.ps1).
 
-1) Opción A: TODO automático con un .bat (recomendado)
-1.1 Crea el archivo entreno_auto_final.bat en la carpeta vacía
-Copia tal cual:
 @echo off
-setlocal
-
-:: === CONFIGURACIÓN ===
-set PROYECTO=entrenoproj
-set APP=entrenoapp
-
+chcp 65001 >nul
+title 🧠 CREANDO PROYECTO DJANGO AUTOMÁTICAMENTE
 echo ==========================================
-echo 🚀 CREANDO ENTORNO VIRTUAL Y PROYECTO DJANGO
+echo   🚀 CREANDO ENTORNO VIRTUAL Y PROYECTO DJANGO
 echo ==========================================
 
-:: 1. Crear entorno virtual si no existe
-if not exist .venv (
-    echo 🔹 Creando entorno virtual...
-    python -m venv .venv
-)
+REM --- 1️⃣ CREAR ENTORNO VIRTUAL ---
+echo 🔧 Creando entorno virtual...
+python -m venv .venv
+call .venv\Scripts\activate
 
-:: 2. Activar entorno virtual (sin PowerShell)
-call .venv\Scripts\activate.bat
-
-:: 3. Instalar Django
-echo 🔹 Instalando Django...
+REM --- 2️⃣ INSTALAR DJANGO ---
+echo 📦 Instalando Django...
+pip install --upgrade pip >nul
 pip install django >nul
 
-:: 4. requirements.txt
-pip freeze > requirements.txt
+REM --- 3️⃣ CREAR PROYECTO Y APP ---
+echo 📁 Creando proyecto entrenoproj...
+django-admin startproject entrenoproj .
 
-:: 5. Crear proyecto (si no existe)
-if not exist %PROYECTO% (
-    echo 🔹 Creando proyecto %PROYECTO%...
-    django-admin startproject %PROYECTO% .
-)
+echo 📁 Creando aplicación entrenoapp...
+python manage.py startapp entrenoapp
 
-:: 6. Crear app (si no existe)
-if not exist %APP% (
-    echo 🔹 Creando app %APP%...
-    python manage.py startapp %APP%
-)
+REM --- 4️⃣ AGREGAR APP AL settings.py ---
+echo 🧩 Registrando app entrenoapp en settings.py...
+powershell -Command "(Get-Content entrenoproj\settings.py) -replace 'INSTALLED_APPS = \[', 'INSTALLED_APPS = [`n    '\''entrenoapp\'', ' | Set-Content entrenoproj\settings.py"
 
-:: 7. MODELO (guarda datos del formulario)
-> %APP%\models.py echo from django.db import models
->>%APP%\models.py echo.
->>%APP%\models.py echo class Contacto(models.Model):
->>%APP%\models.py echo     nombre = models.CharField(max_length=100)
->>%APP%\models.py echo     correo = models.EmailField()
->>%APP%\models.py echo.
->>%APP%\models.py echo     def __str__(self):
->>%APP%\models.py echo         return self.nombre
+REM --- 5️⃣ HACER MIGRACIONES ---
+echo ⚙️ Aplicando migraciones...
+python manage.py makemigrations >nul
+python manage.py migrate >nul
 
-:: 8. FORM (ModelForm)
-> %APP%\forms.py echo from django import forms
->>%APP%\forms.py echo from .models import Contacto
->>%APP%\forms.py echo.
->>%APP%\forms.py echo class ContactoForm(forms.ModelForm):
->>%APP%\forms.py echo     class Meta:
->>%APP%\forms.py echo         model = Contacto
->>%APP%\forms.py echo         fields = ['nombre', 'correo']
+REM --- 6️⃣ CREAR SUPERUSUARIO (opcional, lo puedes saltar si quieres hacerlo tú) ---
+echo 👤 Creando superusuario admin...
+python manage.py shell -c "from django.contrib.auth.models import User; User.objects.create_superuser('admin', 'admin@example.com', 'admin')" >nul 2>&1
 
-:: 9. VISTAS (hola mundo + formulario + lista)
-> %APP%\views.py echo from django.http import HttpResponse
->>%APP%\views.py echo from django.shortcuts import render
->>%APP%\views.py echo from .forms import ContactoForm
->>%APP%\views.py echo from .models import Contacto
->>%APP%\views.py echo.
->>%APP%\views.py echo def index(request):
->>%APP%\views.py echo     return HttpResponse("¡Hola mundo desde Django!")
->>%APP%\views.py echo.
->>%APP%\views.py echo def contacto(request):
->>%APP%\views.py echo     enviado = False
->>%APP%\views.py echo     if request.method == 'POST':
->>%APP%\views.py echo         form = ContactoForm(request.POST)
->>%APP%\views.py echo         if form.is_valid():
->>%APP%\views.py echo             form.save()
->>%APP%\views.py echo             enviado = True
->>%APP%\views.py echo     else:
->>%APP%\views.py echo         form = ContactoForm()
->>%APP%\views.py echo     return render(request, 'formulario.html', {'form': form, 'enviado': enviado})
->>%APP%\views.py echo.
->>%APP%\views.py echo def lista_contactos(request):
->>%APP%\views.py echo     contactos = Contacto.objects.all()
->>%APP%\views.py echo     return render(request, 'lista.html', {'contactos': contactos})
-
-:: 10. URLs de la app
-> %APP%\urls.py echo from django.urls import path
->>%APP%\urls.py echo from . import views
->>%APP%\urls.py echo.
->>%APP%\urls.py echo urlpatterns = [
->>%APP%\urls.py echo     path('', views.contacto, name='contacto'),  ^&^& rem la raíz muestra formulario
->>%APP%\urls.py echo     path('hola/', views.index, name='hola'),    ^&^& rem hola mundo
->>%APP%\urls.py echo     path('lista/', views.lista_contactos, name='lista'),
->>%APP%\urls.py echo ]
-
-:: 11. URLs del proyecto (incluye la app)
-> %PROYECTO%\urls.py echo from django.contrib import admin
->>%PROYECTO%\urls.py echo from django.urls import include, path
->>%PROYECTO%\urls.py echo
->>%PROYECTO%\urls.py echo urlpatterns = [
->>%PROYECTO%\urls.py echo     path('admin/', admin.site.urls),
->>%PROYECTO%\urls.py echo     path('', include('%APP%.urls')),
->>%PROYECTO%\urls.py echo ]
-
-:: 12. Añadir la app a settings.py si falta
-powershell -Command ^
- "$c=Get-Content '%PROYECTO%\settings.py';$l='    ''%APP%'',';if($c -notmatch [regex]::Escape($l)){ $c=$c -replace 'INSTALLED_APPS = \[','INSTALLED_APPS = [`n'+$l';'; $c|Set-Content '%PROYECTO%\settings.py'}"
-
-:: 13. Templates (HTML)
-if not exist %APP%\templates mkdir %APP%\templates
-> %APP%\templates\formulario.html echo ^<!doctype html^>^<html lang="es"^>^<head^>^<meta charset="utf-8"^>^<title^>Formulario^</title^>^</head^>^<body^>
->>%APP%\templates\formulario.html echo ^<h1^>Formulario de Contacto^</h1^>
->>%APP%\templates\formulario.html echo ^{% if enviado %^}^<p^><strong^>¡Gracias! Guardado.^</strong^>^</p^>^{% endif %}
->>%APP%\templates\formulario.html echo ^<form method="POST"^>^{% csrf_token %^}{{ form.as_p }}^<button type="submit"^>Enviar^</button^>^</form^>
->>%APP%\templates\formulario.html echo ^<p^>Ver ^<a href="/lista/"^>lista de contactos^</a^> o ^<a href="/hola/"^>hola mundo^</a^>.^</p^>
->>%APP%\templates\formulario.html echo ^</body^>^</html^>
-
-> %APP%\templates\lista.html echo ^<!doctype html^>^<html lang="es"^>^<head^>^<meta charset="utf-8"^>^<title^>Lista^</title^>^</head^>^<body^>
->>%APP%\templates\lista.html echo ^<h1^>Contactos guardados^</h1^>
->>%APP%\templates\lista.html echo ^{% if contactos %^}^<ul^>^{% for c in contactos %^}^<li^>^<strong^>{{ c.nombre }}^</strong^> — {{ c.correo }}^</li^>^{% endfor %}^</ul^>^{% else %^}^<p^>Aún no hay contactos.^</p^>^{% endif %}
->>%APP%\templates\lista.html echo ^<p^>Volver al ^<a href="/"^>formulario^</a^>.^</p^>
->>%APP%\templates\lista.html echo ^</body^>^</html^>
-
-:: 14. Migraciones (crea tablas, incluido Contacto)
-echo 🔹 Migrando...
-python manage.py makemigrations %APP%
-python manage.py migrate
-
-:: 15. Ejecutar servidor
+REM --- 7️⃣ MOSTRAR INFO ---
 echo ==========================================
-echo ✅ Servidor en http://127.0.0.1:8000/
-echo    - Formulario: /
-echo    - Hola mundo: /hola/
-echo    - Lista: /lista/
-echo    - Admin: /admin/
+echo ✅ PROYECTO CREADO CORRECTAMENTE
+echo ------------------------------------------
+echo 🌍 Servidor en: http://127.0.0.1:8000/
+echo 📄 Admin:       /admin/
+echo 📩 Formulario:  /
+echo 📋 Lista:       /lista/
+echo Usuario admin: admin
+echo Clave:          admin
 echo ==========================================
+
+REM --- 8️⃣ ARRANCAR SERVIDOR ---
+echo 🏃 Iniciando servidor Django...
 python manage.py runserver
 
-endlocal
-1.2 Ejecuta el .bat
-    • Doble clic → cuando veas Starting development server… abre:
-        ◦ Formulario: http://127.0.0.1:8000/
-        ◦ Hola mundo: http://127.0.0.1:8000/hola/
-        ◦ Lista contactos: http://127.0.0.1:8000/lista/
-        ◦ Admin: http://127.0.0.1:8000/admin/
-Para detener el servidor: pon el cursor en esa consola y pulsa Ctrl + C.
+pause
+
 
 2) Opción B: Paso a paso manual (para aprender bien)
 2.1 Crear entorno y proyecto
